@@ -1,0 +1,91 @@
+const int LED_FLASH = 12;     // Flashing LED (RUN)
+const int LED_DONE  = 13;     // Solid LED (DONE)
+const int BTN_PIN   = 7;
+
+const unsigned long runDuration = 10000; 
+
+const unsigned long flashPeriod = 300;
+
+const unsigned long debounceMs = 30;
+
+enum State { IDLE, RUNNING, DONE };
+State state = IDLE;
+
+unsigned long stateStartTime = 0;
+unsigned long lastFlashTime  = 0;
+bool flashState = false;
+
+bool lastRawBtn = HIGH;
+bool stableBtn  = HIGH;
+unsigned long lastDebounceTime = 0;
+
+void setIdle() {
+  state = IDLE;
+  digitalWrite(LED_FLASH, LOW);
+  digitalWrite(LED_DONE, LOW);
+}
+
+void startRun() {
+  state = RUNNING;
+  stateStartTime = millis();
+  lastFlashTime = millis();
+  flashState = true;
+
+  digitalWrite(LED_DONE, LOW);
+  digitalWrite(LED_FLASH, HIGH);
+}
+
+void setDone() {
+  state = DONE;
+  digitalWrite(LED_FLASH, LOW);
+  digitalWrite(LED_DONE, HIGH);
+}
+
+bool buttonPressedEvent() {
+  bool raw = (digitalRead(BTN_PIN) == LOW);
+  bool rawLevel = raw ? LOW : HIGH;
+
+  if (rawLevel != lastRawBtn) {
+    lastDebounceTime = millis();
+    lastRawBtn = rawLevel;
+  }
+
+  if ((millis() - lastDebounceTime) > debounceMs) {
+    if (rawLevel != stableBtn) {
+      stableBtn = rawLevel;
+      if (stableBtn == LOW) return true;
+    }
+  }
+
+  return false;
+}
+
+void setup() {
+  pinMode(LED_FLASH, OUTPUT);
+  pinMode(LED_DONE, OUTPUT);
+  pinMode(BTN_PIN, INPUT_PULLUP);
+
+  setIdle();
+}
+
+void loop() {
+  if (buttonPressedEvent()) {
+    if (state == RUNNING) {
+    } else {
+      startRun();
+    }
+  }
+
+  if (state == RUNNING) {
+    unsigned long now = millis();
+    if (now - lastFlashTime >= flashPeriod) {
+      flashState = !flashState;
+      digitalWrite(LED_FLASH, flashState ? HIGH : LOW);
+      lastFlashTime = now;
+    }
+
+    if (now - stateStartTime >= runDuration) {
+      setDone();
+    }
+  }
+}
